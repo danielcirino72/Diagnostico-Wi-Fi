@@ -1,0 +1,18 @@
+# ---------------------------------------------------------------------
+# Medicoes: sao dados da rede de quem rodou o app, nao do projeto.
+# Carregam IP local, rota do provedor, nome de comodo e, quando o
+# sistema deixa ler, o nome da rede. Nada disso vai para o repositorio.
+# ---------------------------------------------------------------------
+historico/
+ultimo-laudo.json
+mapa-da-casa.csv
+monitor.csv
+estado-correcoes.json
+
+# Pacotes montados: sao saida de build, refeitos a partir das fontes
+*.dmg
+*.zip
+build/Diagn*stico Wi-Fi.app/
+
+# macOS
+.DS_Store

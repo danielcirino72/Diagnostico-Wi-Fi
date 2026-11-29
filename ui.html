@@ -1,0 +1,1125 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnóstico Wi-Fi</title>
+<style>
+:root{
+  --bg:#f2f4f7; --surface:#fff; --surface2:#e8ecf1; --fg:#16212e; --dim:#5a6b7d;
+  --line:#cfd8e3; --accent:#0d6b9e; --accent-soft:#d6e9f5;
+  --ok:#1a7f4b; --warn:#9a6300; --bad:#b03030;
+  --ok-bg:#dcf0e4; --warn-bg:#faeecf; --bad-bg:#f8dede;
+  --mono:"SF Mono","IBM Plex Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#101822; --surface:#18222e; --surface2:#202c3a; --fg:#e4ebf2; --dim:#94a6b8;
+    --line:#2d3b4b; --accent:#5ab3e0; --accent-soft:#1c3a4d;
+    --ok:#5fd396; --warn:#e8b64c; --bad:#f08a8a;
+    --ok-bg:#15311f; --warn-bg:#352a10; --bad-bg:#3a1c1c;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);
+     font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.wrap{max-width:60rem;margin:0 auto;padding:0 20px 5rem}
+
+header{background:var(--surface);border-bottom:1px solid var(--line);padding:2rem 0 1.6rem}
+header .wrap{padding-bottom:0}
+.eyebrow{font-family:var(--mono);font-size:.7rem;letter-spacing:.14em;
+         text-transform:uppercase;color:var(--accent);margin:0 0 .5rem}
+h1{font-size:1.75rem;font-weight:600;letter-spacing:-.02em;margin:0 0 .35rem}
+header p{margin:0;color:var(--dim);max-width:38rem;font-size:.95rem}
+
+.painel{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;margin-top:1.5rem}
+button{font-family:inherit;font-size:.92rem;font-weight:600;cursor:pointer;
+       border:1px solid var(--line);background:var(--surface2);color:var(--fg);
+       padding:.6rem 1.1rem;border-radius:6px;transition:.15s}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+button.primario{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primario:hover:not(:disabled){filter:brightness(1.08)}
+button.sutil{background:transparent;font-weight:500;color:var(--dim)}
+.modo{display:flex;gap:0;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.modo button{border:none;border-radius:0;background:transparent;font-weight:500;
+             padding:.6rem .95rem}
+.modo button.sel{background:var(--accent-soft);color:var(--accent);font-weight:600}
+
+#progresso{display:none;margin-top:1.6rem}
+.barra{height:5px;background:var(--surface2);border-radius:3px;overflow:hidden}
+.barra i{display:block;height:100%;background:var(--accent);width:0;
+         transition:width .4s ease}
+.passoTxt{font-family:var(--mono);font-size:.78rem;color:var(--dim);
+          margin-top:.55rem;display:flex;justify-content:space-between;gap:1rem}
+
+#saida{display:none}
+.resumo{background:var(--surface);border:1px solid var(--line);border-radius:8px;
+        padding:1.3rem 1.4rem;margin:2rem 0 1.5rem;display:flex;flex-wrap:wrap;
+        gap:1rem 2rem;align-items:center}
+.resumo .grande{font-size:1.4rem;font-weight:600;letter-spacing:-.01em}
+.resumo .quando{font-family:var(--mono);font-size:.76rem;color:var(--dim);
+                margin-left:auto}
+
+h2{font-size:1.1rem;font-weight:600;margin:2.5rem 0 .2rem;letter-spacing:-.01em}
+h2 .n{font-family:var(--mono);font-size:.76rem;color:var(--accent);margin-right:.5rem;
+      font-weight:500}
+.sub{color:var(--dim);font-size:.9rem;margin:.1rem 0 1rem}
+.peq{font-size:.82rem;color:var(--dim)}
+
+.achado{background:var(--surface);border:1px solid var(--line);border-left:3px solid;
+        border-radius:6px;padding:.95rem 1.1rem;margin-bottom:.7rem}
+.achado.alta{border-left-color:var(--bad)}
+.achado.media{border-left-color:var(--warn)}
+.achado.baixa{border-left-color:var(--accent)}
+.achado.ok{border-left-color:var(--ok)}
+.achado .tag{font-family:var(--mono);font-size:.64rem;letter-spacing:.1em;
+             text-transform:uppercase;padding:.14rem .45rem;border-radius:3px;
+             font-weight:600;margin-right:.6rem;vertical-align:1px}
+.achado.alta .tag{background:var(--bad-bg);color:var(--bad)}
+.achado.media .tag{background:var(--warn-bg);color:var(--warn)}
+.achado.baixa .tag{background:var(--accent-soft);color:var(--accent)}
+.achado.ok .tag{background:var(--ok-bg);color:var(--ok)}
+.achado h3{display:inline;font-size:1rem;font-weight:600;margin:0}
+.achado p{margin:.5rem 0 0;font-size:.92rem}
+.achado .acao{margin-top:.55rem;font-size:.89rem;color:var(--accent);
+              display:flex;gap:.45rem}
+.achado .acao b{font-weight:600;flex-shrink:0}
+
+.grade{display:grid;gap:.7rem;grid-template-columns:1fr}
+@media(min-width:640px){.grade{grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))}}
+.cartao{background:var(--surface);border:1px solid var(--line);border-radius:6px;
+        padding:.85rem 1rem;min-width:0}
+.cartao .rot{font-family:var(--mono);font-size:.66rem;letter-spacing:.1em;
+             text-transform:uppercase;color:var(--dim);margin-bottom:.3rem}
+.cartao .val{font-size:1.3rem;font-weight:600;font-variant-numeric:tabular-nums;
+             letter-spacing:-.02em;line-height:1.2}
+.cartao .nota{font-size:.8rem;color:var(--dim);margin-top:.15rem}
+.cartao .val.ok{color:var(--ok)} .cartao .val.warn{color:var(--warn)}
+.cartao .val.bad{color:var(--bad)}
+
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:6px;
+    background:var(--surface);margin:1rem 0}
+table{border-collapse:collapse;width:100%;font-size:.87rem;min-width:24rem}
+th,td{padding:.5rem .9rem;text-align:left;border-bottom:1px solid var(--line)}
+th{font-family:var(--mono);font-size:.68rem;letter-spacing:.07em;
+   text-transform:uppercase;color:var(--dim);font-weight:500}
+td.n,th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+tbody tr:last-child td{border-bottom:none}
+tr.destaque td{background:var(--accent-soft)}
+.chip{display:inline-block;font-family:var(--mono);font-size:.66rem;padding:.1rem .4rem;
+      border-radius:3px;font-weight:600}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}
+.chip.warn{background:var(--warn-bg);color:var(--warn)}
+.chip.bad{background:var(--bad-bg);color:var(--bad)}
+
+.mapform{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin:1.1rem 0}
+.mapform input{flex:1 1 15rem;min-width:0;background:var(--bg);color:var(--fg);
+   border:1px solid var(--line);border-radius:6px;padding:.6rem .8rem;
+   font-size:1rem;font-family:inherit}
+.mapform input:focus{outline:none;border-color:var(--accent)}
+.mapform button{white-space:nowrap}
+.mapdica{color:var(--dim);font-size:.82rem;margin:.1rem 0 0}
+.mapvazio{color:var(--dim);font-size:.9rem;padding:1.6rem 0}
+.corr{margin-top:.75rem;border-top:1px dashed var(--line);padding-top:.7rem}
+.corr-t{font-family:var(--mono);font-size:.62rem;letter-spacing:.11em;
+  text-transform:uppercase;color:var(--dim);margin:0 0 .55rem}
+.fix{margin:0 0 .85rem}
+.fix:last-child{margin-bottom:0}
+.fix-h{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.fix-n{font-weight:600;font-size:.92rem}
+.fix-e{font-size:.86rem;color:var(--dim);margin:.3rem 0 0;line-height:1.5}
+.fix-av{font-size:.84rem;margin:.35rem 0 0;color:var(--warn);line-height:1.5}
+.fix-d{font-size:.83rem;color:var(--dim);margin:.3rem 0 0}
+.fix ol{margin:.45rem 0 0;padding-left:1.2rem;font-size:.88rem;line-height:1.55}
+.fix ol li{margin:.22rem 0}
+.fix .res{font-size:.87rem;margin:.4rem 0 0;display:none;line-height:1.5}
+.fix .res.ok{color:var(--ok);display:block}
+.fix .res.ko{color:var(--bad);display:block}
+.fix pre{background:var(--surface2);border:1px solid var(--line);border-radius:6px;
+  padding:.5rem .6rem;margin:.4rem 0 0;font-family:var(--mono);font-size:.78rem;
+  overflow-x:auto;white-space:pre-wrap;word-break:break-all}
+button.fixb{font-size:.84rem;padding:.34rem .7rem}
+.fix select{font-family:inherit;font-size:.86rem;padding:.34rem .5rem;
+  border:1px solid var(--line);border-radius:7px;background:var(--surface);
+  color:var(--fg);max-width:100%}
+.ja-em{font-size:.86rem;color:var(--dim);margin:.6rem 0 0;border-top:1px dashed
+  var(--line);padding-top:.6rem}
+.so-voce{font-size:.84rem;color:var(--dim);margin:.5rem 0 0;font-style:italic}
+.apagar{background:none;border:none;color:var(--dim);cursor:pointer;
+        font-size:1rem;line-height:1;padding:.1rem .3rem}
+.apagar:hover{color:var(--bad)}
+.leg .apagar{font-family:var(--mono);font-size:.72rem;text-decoration:underline;
+             padding:0 .2rem}
+
+.comp{background:var(--surface);border:1px solid var(--line);border-radius:8px;
+      padding:1.1rem 1.2rem;margin:0 0 1.5rem}
+.comp .topo{display:flex;flex-wrap:wrap;gap:.5rem .9rem;align-items:baseline;
+            margin-bottom:.2rem}
+.comp .topo h3{font-size:1rem;font-weight:600;margin:0}
+.comp .quando{font-family:var(--mono);font-size:.72rem;color:var(--dim);
+              margin-left:auto}
+.comp .mud{font-size:.86rem;color:var(--fg);margin:.5rem 0 .2rem}
+.comp .mud b{font-family:var(--mono);font-size:.8rem}
+.comp .tw{margin:.8rem 0 0}
+.comp .primeira{color:var(--dim);font-size:.88rem;margin:.35rem 0 0}
+.seta{font-family:var(--mono);font-weight:700}
+.seta.melhorou{color:var(--ok)} .seta.piorou{color:var(--bad)}
+.seta.igual{color:var(--dim)}
+
+.grafico{background:var(--surface);border:1px solid var(--line);border-radius:6px;
+         padding:1rem .8rem;margin:1rem 0}
+svg{display:block;width:100%;height:auto}
+.leg{font-family:var(--mono);font-size:.72rem;color:var(--dim);margin-top:.5rem}
+
+.vazio{text-align:center;color:var(--dim);padding:3.5rem 1rem;font-size:.95rem}
+.vazio svg{width:46px;height:46px;margin:0 auto .9rem;opacity:.3;display:block}
+.erro{background:var(--bad-bg);color:var(--bad);border-radius:6px;padding:1rem;
+      margin:1.5rem 0;font-size:.9rem}
+footer{margin-top:3.5rem;padding-top:1.2rem;border-top:1px solid var(--line);
+       color:var(--dim);font-size:.82rem}
+code{font-family:var(--mono);font-size:.84em;background:var(--surface2);
+     padding:.1em .35em;border-radius:3px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:1.5rem;
+       background:var(--fg);color:var(--bg);padding:.6rem 1.1rem;border-radius:6px;
+       font-size:.86rem;font-weight:500;opacity:0;pointer-events:none;
+       transition:opacity .25s}
+.toast.v{opacity:1}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="eyebrow">Diagnóstico local · nenhum dado sai deste computador</p>
+    <h1>Diagnóstico Wi-Fi</h1>
+    <p>Mede a rede a que este computador está conectado agora, aponta o que está deixando lento e diz o que fazer. Detecta sozinho a interface, o canal, o roteador e a sub-rede.</p>
+
+    <div class="painel">
+      <div class="modo" id="modo">
+        <button data-m="rapido" class="sel">Rápido · ~1 min</button>
+        <button data-m="completo">Completo · ~4 min</button>
+      </div>
+      <button id="btn" class="primario">Iniciar diagnóstico</button>
+      <button id="btnMapa" class="sutil">Mapear a casa</button>
+      <button id="btnCopiar" class="sutil" style="display:none">Copiar laudo</button>
+      <button id="btnSair" class="sutil" style="margin-left:auto">Encerrar app</button>
+    </div>
+
+    <div id="progresso">
+      <div class="barra"><i id="barraI"></i></div>
+      <div class="passoTxt"><span id="passoRot">—</span><span id="passoCnt"></span></div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div id="inicial" class="vazio">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+         stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0"/>
+      <path d="M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1.1" fill="currentColor" stroke="none"/>
+      <path d="M1.5 9a15 15 0 0 1 21 0"/></svg>
+    Clique em <b>Iniciar diagnóstico</b> para medir a rede atual.
+  </div>
+  <div id="erro" class="erro" style="display:none"></div>
+
+  <div id="mapa" style="display:none">
+    <h2><span class="n">··</span>Mapa da casa</h2>
+    <p class="sub">Leve o notebook até cada cômodo, escreva onde você está e meça.
+       Cada ponto leva de 10 a 15 segundos. No fim o app diz onde está fraco e o
+       que fazer. Meça pelo menos três lugares, incluindo o pior que você conhece.</p>
+    <div class="mapform">
+      <input id="mapaNome" placeholder="Onde você está? ex: cozinha" autocomplete="off">
+      <button id="mapaMedir" class="primario">Medir este ponto</button>
+    </div>
+    <p class="mapdica">Pare de andar antes de medir e fique parado até terminar.
+       Medir em movimento mistura dois lugares num número só.</p>
+    <div id="mapaSaida"></div>
+  </div>
+
+  <div id="saida"></div>
+  <footer id="pe" style="display:none"></footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// Senha desta sessao, posta aqui pelo servidor a cada abertura. Sem ela
+// o app recusa qualquer correcao, para que nenhum site aberto noutra aba
+// possa mexer na sua rede chamando localhost por tras.
+var TOKEN = "__TOKEN__";
+var modo = "rapido", poll = null, ultimo = null;
+
+document.querySelectorAll("#modo button").forEach(function(b){
+  b.onclick = function(){
+    if (document.getElementById("btn").disabled) return;
+    modo = b.dataset.m;
+    document.querySelectorAll("#modo button").forEach(function(x){ x.classList.remove("sel"); });
+    b.classList.add("sel");
+  };
+});
+
+document.getElementById("btn").onclick = function(){
+  var btn = this;
+  btn.disabled = true;
+  btn.textContent = "Medindo…";
+  document.getElementById("inicial").style.display = "none";
+  document.getElementById("erro").style.display = "none";
+  document.getElementById("saida").style.display = "none";
+  document.getElementById("pe").style.display = "none";
+  document.getElementById("btnCopiar").style.display = "none";
+  document.getElementById("progresso").style.display = "block";
+  fetch("/api/iniciar?completo=" + (modo === "completo" ? "1" : "0"))
+    .then(function(r){ return r.json(); })
+    .then(function(){ poll = setInterval(checar, 700); checar(); })
+    .catch(function(e){ falhou("Não consegui iniciar: " + e); });
+};
+
+document.getElementById("btnCopiar").onclick = function(){
+  if (!ultimo) return;
+  var t = montarTexto(ultimo);
+  navigator.clipboard.writeText(t).then(function(){ aviso("Laudo copiado"); },
+    function(){ aviso("Não consegui copiar"); });
+};
+
+document.getElementById("btnSair").onclick = function(){
+  var b = this;
+  b.disabled = true;
+  b.textContent = "Encerrando…";
+  fetch("/api/sair?t=" + encodeURIComponent(TOKEN)).catch(function(){});
+  setTimeout(function(){
+    document.body.innerHTML =
+      '<div style="max-width:30rem;margin:22vh auto;padding:0 20px;text-align:center">' +
+      '<p style="font-size:1.15rem;font-weight:600;margin:0 0 .5rem">App encerrado</p>' +
+      '<p style="color:var(--dim);margin:0">Pode fechar esta aba. Para medir de novo, ' +
+      'abra o Diagnóstico Wi-Fi outra vez.</p></div>';
+  }, 600);
+};
+
+function aviso(t){
+  var el = document.getElementById("toast");
+  el.textContent = t; el.classList.add("v");
+  setTimeout(function(){ el.classList.remove("v"); }, 1800);
+}
+
+function falhou(msg){
+  if (poll) clearInterval(poll);
+  var b = document.getElementById("btn");
+  b.disabled = false; b.textContent = "Iniciar diagnóstico";
+  document.getElementById("progresso").style.display = "none";
+  var e = document.getElementById("erro");
+  e.textContent = msg; e.style.display = "block";
+}
+
+function checar(){
+  fetch("/api/estado").then(function(r){ return r.json(); }).then(function(s){
+    if (s.ocioso) return;
+    var pct = s.total ? Math.round(s.passo / s.total * 100) : 0;
+    document.getElementById("barraI").style.width = pct + "%";
+    document.getElementById("passoRot").textContent = s.rotulo || "—";
+    document.getElementById("passoCnt").textContent =
+      (s.passo || 0) + "/" + (s.total || "?") + " · " + (s.segundos || 0) + "s";
+    if (s.pronto){
+      clearInterval(poll); poll = null;
+      var b = document.getElementById("btn");
+      b.disabled = false; b.textContent = "Medir de novo";
+      document.getElementById("progresso").style.display = "none";
+      if (s.erro){ falhou("A medição falhou: " + s.erro); return; }
+      ultimo = s.dados;
+      render(s.dados);
+      document.getElementById("btnCopiar").style.display = "inline-block";
+    }
+  }).catch(function(e){ falhou("Perdi contato com o app: " + e); });
+}
+
+// ------------------------------------------------------------------ helpers
+function esc(s){
+  return String(s === null || s === undefined ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;");
+}
+function num(v, suf){
+  if (v === null || v === undefined || v === "") return "—";
+  return v + (suf || "");
+}
+function classeSinal(v){
+  if (v === null || v === undefined) return "";
+  if (v >= -55) return "ok"; if (v >= -65) return "ok";
+  if (v >= -72) return "warn"; return "bad";
+}
+function nomeSinal(v){
+  if (v === null || v === undefined) return "—";
+  if (v >= -55) return "ótimo"; if (v >= -65) return "bom";
+  if (v >= -72) return "fraco"; return "ruim";
+}
+
+// ------------------------------------------------------------------ render
+function render(d){
+  var v = d.veredito || {}, link = d.link || {}, rede = d.rede || {},
+      lat = (d.latencia || {}).roteador || {}, net = (d.latencia || {}).internet || {},
+      tp = d.vazao || {}, scan = d.scan || {}, dns = d.dns || {},
+      bb = d.bufferbloat || {}, rot = d.roteador || {};
+  var h = "";
+
+  // resumo
+  var cont = v.contagem || {};
+  var cor = cont.alta ? "bad" : (cont.media ? "warn" : "ok");
+  h += '<div class="resumo">';
+  h += '<span class="grande" style="color:var(--' + cor + ')">' + esc(v.resumo || "—") + '</span>';
+  h += '<span class="quando">' + esc(d.quando || "") +
+       (d.completo === false ? "" : "") + '</span></div>';
+
+  // ------- comparacao com a medicao anterior
+  // Vem antes dos achados de proposito: se voce acabou de mexer em alguma
+  // coisa, "melhorou ou nao" e a pergunta que voce tem na cabeca agora.
+  h += blocoComparacao(d.comparacao || {});
+
+  // ------- achados
+  h += '<h2><span class="n">01</span>O que encontrei</h2>';
+  h += '<p class="sub">Ordenado por impacto. A linha azul é o que fazer.</p>';
+  var nomes = {alta:"alto impacto", media:"atenção", baixa:"menor", ok:"tudo certo"};
+  (v.achados || []).forEach(function(a){
+    h += '<div class="achado ' + a.severidade + '">';
+    h += '<span class="tag">' + esc(nomes[a.severidade] || a.severidade) + '</span>';
+    h += '<h3>' + esc(a.titulo) + '</h3>';
+    h += '<p>' + esc(a.texto) + '</p>';
+    if (a.acao) h += '<div class="acao"><b>→</b><span>' + esc(a.acao) + '</span></div>';
+    h += blocoCorrecao(d.correcoes || {}, a.codigo);
+    h += '</div>';
+  });
+
+  // ------- link
+  h += '<h2><span class="n">02</span>O link agora</h2>';
+  h += '<div class="grade">';
+  var notaSinal = nomeSinal(link.sinal_medio) +
+        (link.sinal_min !== undefined && link.sinal_min !== null
+         ? " · de " + link.sinal_min + " a " + link.sinal_max : "");
+  // no Windows o número vem de uma porcentagem convertida, não de um RSSI
+  if (link.sinal_aproximado) notaSinal += " · aproximado";
+  h += cartao("sinal médio", num(link.sinal_medio, " dBm"), notaSinal,
+        classeSinal(link.sinal_medio));
+  if (link.snr_medio === null || link.snr_medio === undefined){
+    // o Windows não expõe o piso de ruído, então não há SNR para mostrar
+    h += cartao("sinal/ruído", "—", "o Windows não informa o ruído", "");
+  } else {
+    h += cartao("sinal/ruído", num(link.snr_medio, " dB"),
+          link.snr_medio >= 25 ? "folga boa" : "pouca folga",
+          link.snr_medio >= 25 ? "ok" : "warn");
+  }
+  h += cartao("canal", num(link.canal), (link.banda || "") + " · " +
+        num(link.largura, " MHz"), "");
+  h += cartao("padrão", esc(link.phy || "—"), "suporta " + esc(link.phy_suportado || "—"), "");
+  h += cartao("taxa do link", num(link.taxa_max, " Mbps"), "pico negociado", "");
+  h += cartao("segurança", esc((link.seguranca || "—").replace(/_/g, " ")), "", "");
+  h += '</div>';
+
+  // ------- canais
+  var rec = link.banda === "5GHz" ? scan.recomendacao_5 : scan.recomendacao_24;
+  if (rec && rec.detalhe && rec.detalhe.length){
+    h += '<h2><span class="n">03</span>Canais vizinhos</h2>';
+    h += '<p class="sub">Interferência somada de todos os vizinhos em cada canal, com peso pela sobreposição. Menos é melhor.</p>';
+    h += graficoCanais(rec, link.canal);
+    if ((scan.vizinhos || []).length){
+      h += '<div class="tw"><table><thead><tr><th>Rede vizinha</th><th class="n">Canal</th>' +
+           '<th class="n">Sinal</th><th>Banda</th></tr></thead><tbody>';
+      scan.vizinhos.slice(0, 10).forEach(function(z){
+        var forte = scan.meu_sinal !== null && z.sinal > scan.meu_sinal + 5;
+        h += '<tr><td>' + (forte ? '<span class="chip bad">mais forte que você</span>' :
+             '<span style="color:var(--dim)">vizinho</span>') + '</td>' +
+             '<td class="n">' + z.canal + '</td><td class="n">' + z.sinal + ' dBm</td>' +
+             '<td>' + esc(z.banda || "—") + '</td></tr>';
+      });
+      h += '</tbody></table></div>';
+    }
+  }
+
+  // ------- latencia
+  h += '<h2><span class="n">04</span>Latência</h2>';
+  h += '<p class="sub">O pico e o jitter importam mais que a média: é o pico que trava a chamada de vídeo.</p>';
+  h += '<div class="grade">';
+  h += cartao("ao roteador", num(lat.media, " ms"), "média", lat.media > 40 ? "bad" :
+        (lat.media > 20 ? "warn" : "ok"));
+  h += cartao("pico ao roteador", num(lat.pico, " ms"), "o pior pacote",
+        lat.pico > 200 ? "bad" : (lat.pico > 100 ? "warn" : "ok"));
+  h += cartao("jitter", num(lat.jitter, " ms"), "variação",
+        lat.jitter > 25 ? "bad" : (lat.jitter > 12 ? "warn" : "ok"));
+  h += cartao("perda local", num(lat.perda, "%"), "pacotes sumidos",
+        lat.perda > 1 ? "bad" : "ok");
+  h += cartao("à internet", num(net.media, " ms"), "média até 1.1.1.1",
+        net.media > 80 ? "warn" : "ok");
+  h += cartao("pico à internet", num(net.pico, " ms"), "", net.pico > 300 ? "bad" :
+        (net.pico > 150 ? "warn" : "ok"));
+  h += '</div>';
+
+  if (bb.aumento_ms !== undefined && bb.aumento_ms !== null){
+    h += '<div class="grade" style="margin-top:.7rem">';
+    h += cartao("latência sob carga", "+" + bb.aumento_ms + " ms",
+          "de " + num((bb.repouso||{}).media) + " para " + num((bb.sob_carga||{}).media) + " ms",
+          bb.nota === "ruim" ? "bad" : (bb.nota === "moderado" ? "warn" : "ok"));
+    h += cartao("vazão durante o teste", num(bb.vazao_durante, " Mbps"),
+          bb.saturou ? "rede saturada de verdade" : "não saturou", "");
+    h += '</div>';
+  }
+
+  // ------- vazao
+  h += '<h2><span class="n">05</span>Velocidade</h2>';
+  h += '<p class="sub">Mede a descida contra servidores diferentes de propósito: um deles pode ter rota ruim na sua operadora e fazer a conexão parecer muito mais lenta do que é. A subida vai junto, porque é ela que derruba chamada de vídeo.</p>';
+  if ((tp.por_servidor || []).length) h += graficoVazao(tp);
+  if ((tp.rotas_suspeitas || []).length){
+    h += '<div class="achado media" style="margin-top:.7rem">' +
+         '<span class="tag">rota ruim</span><h3>' +
+         esc(tp.rotas_suspeitas.join(", ")) + '</h3><p>Muito abaixo dos outros no mesmo ' +
+         'momento. Problema de rota da operadora, não do seu equipamento.</p></div>';
+  }
+
+  // ------- dns
+  if ((dns.linhas || []).length){
+    var np = dns.passagens || 1, na = (dns.linhas[0] || {}).amostras || 0;
+    h += '<h2><span class="n">06</span>DNS</h2>';
+    h += '<p class="sub">Mediana de ' + na + ' consultas por resolvedor (6 domínios ' +
+         'brasileiros populares, ' + np + ' passagens intercaladas). A mediana, e não ' +
+         'a média, porque um único pico de rede desloca a média e decide a ' +
+         'comparação no lugar do resolvedor.</p>';
+    h += '<div class="tw"><table><thead><tr><th>Resolvedor</th><th>Endereço</th>' +
+         '<th class="n">Mediana</th><th class="n">Faixa</th></tr></thead><tbody>';
+    dns.linhas.forEach(function(l){
+      var faixa = (l.ms_min != null && l.ms_max != null)
+                ? (num(l.ms_min, "") + " a " + num(l.ms_max, " ms")) : "—";
+      h += '<tr' + (l.atual ? ' class="destaque"' : '') + '><td>' + esc(l.nome) +
+           (l.atual ? ' <span class="chip warn">em uso</span>' : '') + '</td>' +
+           '<td><code>' + esc(l.ip) + '</code></td>' +
+           '<td class="n">' + num(l.ms, " ms") + '</td>' +
+           '<td class="n peq">' + faixa + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
+    if (dns.separado === false && dns.ganho_possivel && dns.ganho_possivel >= 1.8){
+      h += '<p class="sub">As faixas se cruzam: a diferença entre as medianas ' +
+           'não sobrevive à variação da própria rede, então não há resolvedor ' +
+           'vencedor aqui — trocar seria trocar por ruído.</p>';
+    }
+  }
+
+  // ------- rede e roteador
+  h += '<h2><span class="n">07</span>A rede</h2>';
+  h += '<div class="tw"><table><tbody>';
+  h += linha("Interface", rede.interface);
+  h += linha("Seu IP", rede.ip);
+  h += linha("Roteador (gateway)", rede.gateway);
+  h += linha("DNS em uso", (rede.dns || []).join(", "));
+  if (rot.modelo) h += linha("Modelo do roteador", rot.modelo);
+  if (rot.servidor) h += linha("Servidor web do roteador", rot.servidor);
+  if (rot.url_admin) h += linha("Painel de administração",
+        '<code>' + esc(rot.url_admin) + '</code>', true);
+  if (d.mtu) h += linha("MTU do caminho", d.mtu.mtu_caminho +
+        (d.mtu.divergente ? " (interface em " + d.mtu.mtu_configurado + ")" : ""));
+  if (d.ipv6) h += linha("IPv6", d.ipv6.disponivel ? "funcionando" : "indisponível");
+  if (d.dispositivos && d.dispositivos.quantidade !== undefined)
+    h += linha("Dispositivos na rede", d.dispositivos.quantidade);
+  h += '</tbody></table></div>';
+
+  if ((rede.saltos || []).length){
+    h += '<h2><span class="n">08</span>Caminho até a internet</h2>';
+    h += '<p class="sub">Os primeiros saltos mostram onde a sua casa termina e a rede da operadora começa.</p>';
+    h += '<div class="tw"><table><thead><tr><th class="n">#</th><th>Endereço</th>' +
+         '<th class="n">Latência</th></tr></thead><tbody>';
+    rede.saltos.forEach(function(s){
+      h += '<tr><td class="n">' + s.n + '</td><td><code>' +
+           esc(s.nome === "*" ? "sem resposta" : s.nome) + '</code></td>' +
+           '<td class="n">' + (s.ms !== null ? s.ms + " ms" : "—") + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
+  }
+
+  if (d.dispositivos && (d.dispositivos.lista || []).length){
+    h += '<h2><span class="n">09</span>Quem está na rede</h2>';
+    h += '<div class="tw"><table><thead><tr><th>IP</th><th>Endereço físico</th>' +
+         '</tr></thead><tbody>';
+    d.dispositivos.lista.forEach(function(x){
+      var eu = x.ip === rede.ip, gw = x.ip === rede.gateway;
+      h += '<tr><td><code>' + esc(x.ip) + '</code>' +
+           (eu ? ' <span class="chip ok">este Mac</span>' : '') +
+           (gw ? ' <span class="chip warn">roteador</span>' : '') +
+           '</td><td><code>' + esc(x.mac) + '</code></td></tr>';
+    });
+    h += '</tbody></table></div>';
+  }
+
+  var el = document.getElementById("saida");
+  el.innerHTML = h;
+  el.style.display = "block";
+
+  var pe = document.getElementById("pe");
+  pe.innerHTML = 'Medido em ' + esc(d.quando || "") + ' · versão ' + esc(d.versao || "") +
+    '. Nenhum dado seu saiu deste computador: os testes de velocidade baixam ' +
+    'arquivos ' +
+    'públicos e, na subida, enviam bytes zerados que o servidor descarta. ' +
+    'Para rodar no terminal: <code>python3 wifidoc.py --cli --full</code>';
+  pe.style.display = "block";
+  window.scrollTo({top: 0, behavior: "smooth"});
+}
+
+// ------------------------------------------------- correcoes
+// Quatro tipos de acao, e a diferenca entre eles e quem faz:
+//
+//   app      o app executa agora, sem senha, e da para desfazer
+//   abrir    o app abre uma pagina ou um painel de ajustes
+//   rede     escolher uma rede conhecida e conectar (chave vem do chaveiro)
+//   comando  precisa de administrador: o app monta a linha, voce cola
+//   voce     e dentro do roteador ou e fisico: passo a passo com os valores
+//
+// O que o app NAO faz, em nenhum tipo: entrar no roteador, pedir senha,
+// guardar senha. Troca de canal e troca de senha sao sempre suas.
+var SEQ = 0;
+
+function blocoCorrecao(cor, codigo){
+  var blocos = cor.blocos || [];
+  var b = null;
+  for (var i = 0; i < blocos.length; i++){
+    if (blocos[i].codigo === codigo){ b = blocos[i]; break; }
+  }
+  if (!b) return "";
+  if (b.ja_em){
+    return '<p class="ja-em">As ações para isto são as mesmas de <b>' +
+           esc(b.ja_em) + '</b>, logo acima.</p>';
+  }
+  var acoes = b.acoes || [];
+  if (!acoes.length) return "";
+
+  var h = '<div class="corr"><p class="corr-t">Corrigir</p>';
+  acoes.forEach(function(a){
+    var id = "fix" + (++SEQ);
+    h += '<div class="fix" id="' + id + '">';
+    h += '<div class="fix-h">';
+
+    if (a.tipo === "app"){
+      h += '<button class="primario fixb" onclick="corrigir(\'' + id +
+           '\',\'' + a.id + '\')">' + esc(a.rotulo) + '</button>';
+    } else if (a.tipo === "abrir"){
+      h += '<button class="fixb" onclick="corrigir(\'' + id + '\',\'' +
+           a.id + '\')">' + esc(a.rotulo) + '</button>';
+    } else if (a.tipo === "rede"){
+      h += '<span class="fix-n">' + esc(a.rotulo) + '</span>';
+    } else {
+      h += '<span class="fix-n">' + esc(a.rotulo) + '</span>';
+    }
+    h += '</div>';
+
+    h += '<p class="fix-e">' + esc(a.explica) + '</p>';
+    if (a.aviso) h += '<p class="fix-av">' + esc(a.aviso) + '</p>';
+
+    if (a.tipo === "rede"){
+      var redes = cor.redes_conhecidas || [];
+      if (redes.length){
+        h += '<div class="fix-h" style="margin-top:.45rem">';
+        h += '<select id="' + id + 'sel">';
+        redes.forEach(function(r){
+          h += '<option value="' + esc(r.ssid) + '">' + esc(r.ssid) +
+               (r.provavel_5ghz ? "  ·  5 GHz?" : "") + '</option>';
+        });
+        h += '</select>';
+        h += '<button class="primario fixb" onclick="corrigir(\'' + id +
+             '\',\'rede_trocar\',true)">Conectar</button>';
+        h += '</div>';
+      }
+    }
+
+    if (a.passos){
+      h += '<ol>';
+      a.passos.forEach(function(s){ h += '<li>' + esc(s) + '</li>'; });
+      h += '</ol>';
+    }
+
+    if (a.comando){
+      h += '<pre>' + esc(a.comando) + '</pre>';
+      h += '<div class="fix-h" style="margin-top:.4rem">';
+      h += '<button class="sutil fixb" onclick="copiarCmd(this)">Copiar comando</button>';
+      h += '<span class="fix-d">Se o botão acima for recusado (conta sem ' +
+           'permissão), este comando faz o mesmo no Terminal.</span>';
+      h += '</div>';
+    }
+
+    if (a.desfaz) h += '<p class="fix-d">Desfazer: ' + esc(a.desfaz) + '</p>';
+    if (a.tipo === "voce") h += '<p class="so-voce">Isto o app não faz por ' +
+      'você: exige a senha do painel do roteador, ou é físico.</p>';
+    h += '<p class="res"></p>';
+    h += '</div>';
+  });
+
+  h += '<p class="fix-d" style="margin-top:.7rem">Depois de mexer em algo, ' +
+       'clique em <b>Medir de novo</b> lá em cima: a tabela de antes e depois ' +
+       'dirá se funcionou.</p>';
+  h += '</div>';
+  return h;
+}
+
+function corrigir(caixa, aid, usaRede){
+  var box = document.getElementById(caixa);
+  var res = box.querySelector(".res");
+  var btns = box.querySelectorAll("button");
+
+  // o mapa e tela deste app, nao acao do sistema: nao precisa ir ao servidor
+  if (aid === "ir_mapa"){ document.getElementById("btnMapa").click(); return; }
+
+  var url = "/api/corrigir?t=" + encodeURIComponent(TOKEN) +
+            "&a=" + encodeURIComponent(aid);
+  if (usaRede){
+    var sel = document.getElementById(caixa + "sel");
+    if (!sel) return;
+    url += "&ssid=" + encodeURIComponent(sel.value);
+  }
+
+  btns.forEach(function(b){ b.disabled = true; });
+  res.className = "res"; res.textContent = "";
+  var espera = setTimeout(function(){
+    res.className = "res ok"; res.textContent = "Executando…";
+  }, 150);
+
+  fetch(url).then(function(r){ return r.json(); }).then(function(s){
+    clearTimeout(espera);
+    res.className = "res " + (s.ok ? "ok" : "ko");
+    res.textContent = (s.ok ? "Feito. " : "Não deu: ") +
+                      (s.mensagem || s.motivo || "");
+    btns.forEach(function(b){ b.disabled = false; });
+    if (s.ok) aviso("Correção aplicada");
+  }).catch(function(e){
+    clearTimeout(espera);
+    res.className = "res ko";
+    res.textContent = "Não deu: " + e;
+    btns.forEach(function(b){ b.disabled = false; });
+  });
+}
+
+function copiarCmd(b){
+  var pre = b.closest(".fix").querySelector("pre");
+  if (!pre) return;
+  navigator.clipboard.writeText(pre.textContent).then(
+    function(){ aviso("Comando copiado"); },
+    function(){ aviso("Não consegui copiar"); });
+}
+
+// --------------------------------------------------- mapa da casa
+var noMapa = false;
+
+document.getElementById("btnMapa").onclick = function(){
+  noMapa = !noMapa;
+  this.textContent = noMapa ? "Voltar ao diagnóstico" : "Mapear a casa";
+  document.getElementById("mapa").style.display = noMapa ? "block" : "none";
+  document.getElementById("inicial").style.display =
+    (noMapa || ultimo) ? "none" : "block";
+  document.getElementById("saida").style.display =
+    (!noMapa && ultimo) ? "block" : "none";
+  document.getElementById("pe").style.display =
+    (!noMapa && ultimo) ? "block" : "none";
+  document.getElementById("btn").style.display = noMapa ? "none" : "";
+  document.getElementById("modo").style.display = noMapa ? "none" : "";
+  if (noMapa){ lerMapa(); document.getElementById("mapaNome").focus(); }
+};
+
+document.getElementById("mapaNome").addEventListener("keydown", function(e){
+  if (e.key === "Enter") document.getElementById("mapaMedir").click();
+});
+
+document.getElementById("mapaMedir").onclick = function(){
+  var b = this, campo = document.getElementById("mapaNome");
+  b.disabled = true; b.textContent = "Medindo…";
+  fetch("/api/mapa/medir?local=" + encodeURIComponent(campo.value.trim()))
+    .then(function(r){ return r.json(); })
+    .then(function(res){
+      b.disabled = false; b.textContent = "Medir este ponto";
+      if (res && res.ok){
+        campo.value = ""; campo.focus();
+        aviso("Ponto registrado: " + res.ponto.nome + " · " +
+              res.ponto.sinal + " dBm");
+      } else {
+        aviso(res && res.motivo === "ja medindo"
+              ? "espere a medição em andamento terminar"
+              : "não consegui medir este ponto");
+      }
+      lerMapa();
+    })
+    .catch(function(){
+      b.disabled = false; b.textContent = "Medir este ponto";
+      aviso("não consegui medir este ponto");
+    });
+};
+
+function lerMapa(){
+  fetch("/api/mapa/estado").then(function(r){ return r.json(); })
+    .then(function(m){ document.getElementById("mapaSaida").innerHTML = renderMapa(m); });
+}
+
+function apagarPonto(i){
+  fetch("/api/mapa/apagar?i=" + i).then(lerMapa);
+}
+
+function renderMapa(m){
+  var pts = m.pontos || [];
+  if (!pts.length){
+    return '<p class="mapvazio">Nenhum ponto ainda. Vá até o primeiro cômodo e meça.</p>';
+  }
+  var v = m.veredito || {};
+  var h = "";
+
+  // veredito primeiro: e a resposta, a tabela e so a prova
+  if (v.tem){
+    var cls = v.nivel === "ok" ? "ok" : v.nivel;
+    h += '<div class="achado ' + cls + '">';
+    h += '<span class="tag">' + (v.nivel === "ok" ? "cobertura ok" :
+         (v.nivel === "alta" ? "alto impacto" : "atenção")) + '</span>';
+    h += '<h3>' + esc(v.titulo) + '</h3><p>' + esc(v.texto) + '</p>';
+    if (v.acao) h += '<div class="acao"><b>→</b><span>' + esc(v.acao) + '</span></div>';
+    h += '</div>';
+    (v.notas || []).forEach(function(n){
+      h += '<div class="achado baixa"><span class="tag">nota</span><p>' +
+           esc(n) + '</p></div>';
+    });
+  }
+
+  h += graficoMapa(pts);
+
+  h += '<div class="tw"><table><thead><tr><th>Ponto</th><th class="n">Sinal</th>' +
+       '<th class="n">SNR</th><th class="n">Link</th><th class="n">Ping</th>' +
+       '<th>Nível</th><th></th></tr></thead><tbody>';
+  pts.forEach(function(p, i){
+    var chip = {otimo:"ok", bom:"ok", fraco:"warn", ruim:"bad"}[p.classe] || "warn";
+    var nome = {otimo:"ótimo", bom:"bom", fraco:"fraco", ruim:"ruim"}[p.classe] || "—";
+    h += '<tr><td>' + esc(p.nome) + '<br><span style="color:var(--dim);font-size:.76rem">' +
+         esc(p.quando) + ' · canal ' + esc(p.canal) + ' ' + esc(p.banda || "") +
+         '</span></td>' +
+         '<td class="n">' + num(p.sinal, " dBm") + '</td>' +
+         '<td class="n">' + num(p.snr, " dB") + '</td>' +
+         '<td class="n">' + num(p.taxa, " Mbps") + '</td>' +
+         '<td class="n">' + num(p.latencia, " ms") + '</td>' +
+         '<td><span class="chip ' + chip + '">' + nome + '</span></td>' +
+         '<td class="n"><button class="apagar" title="apagar este ponto" ' +
+         'onclick="apagarPonto(' + i + ')">×</button></td></tr>';
+  });
+  h += '</tbody></table></div>';
+  h += '<div class="leg">' + pts.length + ' ponto' + (pts.length > 1 ? "s" : "") +
+       '. Salvo em <code>mapa-da-casa.csv</code>. ' +
+       'A antena do notebook é melhor que a do celular: um ponto “fraco” aqui ' +
+       'provavelmente está “ruim” no telefone. ' +
+       '<button class="apagar" onclick="apagarPonto(\'tudo\')" ' +
+       'style="color:var(--dim)">apagar tudo</button></div>';
+  return h;
+}
+
+function graficoMapa(pts){
+  var com = pts.filter(function(p){ return p.sinal !== null && p.sinal !== undefined; });
+  if (!com.length) return "";
+  // escala fixa de -90 a -30 dBm: assim dois mapeamentos diferentes sao
+  // comparaveis a olho, o que uma escala automatica estragaria
+  var MIN = -90, MAX = -30;
+  var L = 118, R = 56, W = 600, alt = 26, gap = 10;
+  var H = com.length * (alt + gap) + 26;
+  var cores = {otimo:"var(--ok)", bom:"var(--ok)", fraco:"var(--warn)", ruim:"var(--bad)"};
+  var s = '<div class="grafico"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" ' +
+          'aria-label="Sinal medido em cada ponto da casa">';
+  s += '<g font-family="ui-monospace,Menlo,monospace" font-size="11">';
+  // marcas das faixas
+  [[-55,"ótimo"],[-65,"bom"],[-72,"fraco"]].forEach(function(mk){
+    var x = L + (mk[0] - MIN) / (MAX - MIN) * (W - L - R);
+    s += '<line x1="' + x.toFixed(1) + '" y1="4" x2="' + x.toFixed(1) + '" y2="' +
+         (H - 20) + '" stroke="var(--line)" stroke-dasharray="2 4"/>';
+    s += '<text x="' + x.toFixed(1) + '" y="' + (H - 7) + '" fill="var(--dim)" ' +
+         'font-size="9" text-anchor="middle">' + mk[1] + '</text>';
+  });
+  com.forEach(function(p, i){
+    var y = 8 + i * (alt + gap);
+    var frac = Math.max(0, Math.min(1, (p.sinal - MIN) / (MAX - MIN)));
+    var w = Math.max(2, frac * (W - L - R));
+    s += '<text x="' + (L - 8) + '" y="' + (y + alt / 2 + 4) + '" text-anchor="end" ' +
+         'fill="var(--fg)">' + esc(String(p.nome).slice(0, 16)) + '</text>';
+    s += '<rect x="' + L + '" y="' + y + '" width="' + w.toFixed(1) + '" height="' +
+         alt + '" fill="' + (cores[p.classe] || "var(--warn)") + '" rx="2"/>';
+    s += '<text x="' + (L + w + 7).toFixed(1) + '" y="' + (y + alt / 2 + 4) +
+         '" fill="var(--fg)">' + p.sinal + '</text>';
+  });
+  s += '</g></svg><div class="leg">Sinal em dBm, escala fixa de −90 a −30. ' +
+       'Barra maior é melhor.</div></div>';
+  return s;
+}
+
+function blocoComparacao(c){
+  if (!c || !c.tem){
+    if (c && c.motivo === "primeira"){
+      return '<div class="comp"><div class="topo"><h3>Primeira medição nesta rede</h3>' +
+             '</div><p class="primeira">Guardei este laudo. Mexa no que o app sugerir ' +
+             'e rode de novo: a próxima execução mostra lado a lado o que mudou.</p></div>';
+    }
+    // falha de leitura NAO pode se disfarcar de "primeira medicao": era esse
+    // disfarce que escondia o historico bloqueado pelo macOS
+    if (c && c.motivo === "falha"){
+      return '<div class="comp"><div class="topo"><h3>Sem comparação desta vez</h3>' +
+             '<span class="chip bad">falha</span></div>' +
+             '<p class="primeira">' + esc(c.texto || "") + '. Isto não quer dizer ' +
+             'que não existe medição anterior — quer dizer que o app não ' +
+             'conseguiu chegar nela.</p></div>';
+    }
+    return "";
+  }
+  var rotulos = {melhorou:"melhorou", piorou:"piorou", misto:"uns melhoraram, outros pioraram",
+                 igual:"praticamente igual"};
+  var chips = {melhorou:"ok", piorou:"bad", misto:"warn", igual:"warn"};
+  var h = '<div class="comp">';
+  h += '<div class="topo"><h3>Comparado com a medição anterior</h3>';
+  h += '<span class="chip ' + (chips[c.veredito] || "warn") + '">' +
+       esc(rotulos[c.veredito] || c.veredito) + '</span>';
+  h += '<span class="quando">antes: ' + esc(c.quando_antes || "—") + '</span></div>';
+
+  if ((c.mudancas || []).length){
+    h += '<p class="mud">Mudou entre as duas medições: <b>' +
+         esc(c.mudancas.join(" · ")) + '</b></p>';
+  }
+
+  h += '<div class="tw"><table><thead><tr><th>Medida</th><th class="n">Antes</th>' +
+       '<th class="n">Agora</th><th class="n">Diferença</th></tr></thead><tbody>';
+  (c.linhas || []).forEach(function(l){
+    var setas = {melhorou:"↑", piorou:"↓", igual:"="};
+    // em dBm a diferenca util e em dB, nao em porcentagem
+    var dif = (l.variacao_pct === null || l.variacao_pct === undefined)
+            ? ((l.delta > 0 ? "+" : "") + l.delta + l.unidade)
+            : ((l.variacao_pct > 0 ? "+" : "") + l.variacao_pct + "%");
+    if (l.estado === "igual") dif = "—";
+    h += '<tr><td>' + esc(l.rotulo) + '</td>' +
+         '<td class="n">' + l.antes + esc(l.unidade) + '</td>' +
+         '<td class="n">' + l.agora + esc(l.unidade) + '</td>' +
+         '<td class="n"><span class="seta ' + l.estado + '">' +
+         setas[l.estado] + ' ' + esc(dif) + '</span></td></tr>';
+  });
+  h += '</tbody></table></div>';
+  h += '<div class="leg">' + c.total_na_rede + ' medições guardadas nesta rede. ' +
+       'Diferença menor que o ruído de medição aparece como “=”.</div>';
+  h += '</div>';
+  return h;
+}
+
+function cartao(rot, val, nota, cls){
+  return '<div class="cartao"><div class="rot">' + esc(rot) + '</div>' +
+         '<div class="val ' + (cls || "") + '">' + val + '</div>' +
+         (nota ? '<div class="nota">' + nota + '</div>' : '') + '</div>';
+}
+function linha(k, v, cru){
+  if (v === null || v === undefined || v === "") return "";
+  return '<tr><th style="width:40%">' + esc(k) + '</th><td>' +
+         (cru ? v : esc(v)) + '</td></tr>';
+}
+
+// --------------------------------------------------- gráfico: canais
+function graficoCanais(rec, meuCanal){
+  var pts = rec.detalhe.filter(function(p){ return p.interferencia_dbm !== null; });
+  var vazios = rec.detalhe.filter(function(p){ return p.interferencia_dbm === null; });
+  if (!pts.length){
+    return '<div class="grafico"><p style="margin:0;color:var(--dim);font-size:.9rem">' +
+      'Nenhum vizinho detectado nesta banda — todos os canais estão livres.</p></div>';
+  }
+  // escala: -90 dBm (limpo) a -40 dBm (lotado)
+  var min = -90, max = -40;
+  var L = 56, R = 24, W = 600, alt = 34, gap = 10;
+  var n = rec.detalhe.length;
+  var H = n * (alt + gap) + 36;
+  var s = '<div class="grafico"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" ' +
+          'aria-label="Interferência por canal">';
+  s += '<g font-family="ui-monospace,Menlo,monospace" font-size="11">';
+  // grade
+  for (var g = min; g <= max; g += 10){
+    var x = L + (g - min) / (max - min) * (W - L - R);
+    s += '<line x1="' + x.toFixed(1) + '" y1="8" x2="' + x.toFixed(1) + '" y2="' +
+         (H - 28) + '" stroke="var(--line)" stroke-dasharray="2 4"/>';
+    s += '<text x="' + x.toFixed(1) + '" y="' + (H - 12) +
+         '" text-anchor="middle" fill="var(--dim)" font-size="9.5">' + g + '</text>';
+  }
+  s += '<text x="' + (L + (W - L - R) / 2) + '" y="' + (H - 1) +
+       '" text-anchor="middle" fill="var(--dim)" font-size="9">dBm somados ' +
+       '(esquerda = mais limpo)</text>';
+
+  rec.detalhe.forEach(function(p, i){
+    var y = 8 + i * (alt + gap);
+    var eu = p.canal === meuCanal, best = p.canal === rec.melhor;
+    var lbl = "ch " + p.canal;
+    s += '<text x="' + (L - 8) + '" y="' + (y + alt / 2 + 4) + '" text-anchor="end" ' +
+         'fill="var(--fg)" font-weight="' + (eu || best ? "600" : "400") + '">' + lbl + '</text>';
+    if (p.interferencia_dbm === null){
+      s += '<rect x="' + L + '" y="' + y + '" width="3" height="' + alt +
+           '" fill="var(--ok)"/>';
+      s += '<text x="' + (L + 12) + '" y="' + (y + alt / 2 + 4) +
+           '" fill="var(--ok)" font-size="10.5">livre</text>';
+    } else {
+      var frac = Math.max(0.02, Math.min(1, (p.interferencia_dbm - min) / (max - min)));
+      var w = frac * (W - L - R);
+      var c = p.interferencia_dbm > -52 ? "var(--bad)" :
+              (p.interferencia_dbm > -65 ? "var(--warn)" : "var(--ok)");
+      s += '<rect x="' + L + '" y="' + y + '" width="' + w.toFixed(1) + '" height="' +
+           alt + '" fill="' + c + '" rx="2"/>';
+      s += '<text x="' + (L + w + 7).toFixed(1) + '" y="' + (y + alt / 2 + 4) +
+           '" fill="var(--fg)" font-size="10.5">' + p.interferencia_dbm + '</text>';
+    }
+    var marcas = [];
+    if (eu) marcas.push("seu canal");
+    if (best) marcas.push("melhor");
+    if (marcas.length){
+      s += '<text x="' + L + '" y="' + (y - 1) + '" fill="' +
+           (best && !eu ? "var(--ok)" : "var(--accent)") +
+           '" font-size="8.5" letter-spacing=".08em">' +
+           marcas.join(" · ").toUpperCase() + '</text>';
+    }
+  });
+  s += '</g></svg>';
+  // So vale sugerir troca de canal se a diferenca for grande de verdade.
+  // Alguns dB nao justificam mexer na configuracao do roteador.
+  var msg;
+  if (rec.melhor === meuCanal){
+    msg = "Você já está no melhor canal disponível nesta banda.";
+  } else {
+    var a = pts.filter(function(p){ return p.canal === meuCanal; })[0];
+    var b = pts.filter(function(p){ return p.canal === rec.melhor; })[0];
+    var dif = (a && b) ? (a.interferencia_dbm - b.interferencia_dbm) : (b ? 99 : 0);
+    if (!a){
+      msg = "O canal " + rec.melhor + " está livre e o seu não foi medido nesta varredura.";
+    } else if (dif >= 6){
+      msg = "O canal " + rec.melhor + " está " + dif.toFixed(1) +
+            " dB mais limpo que o seu (" + meuCanal + "). Vale trocar.";
+    } else {
+      msg = "O canal " + rec.melhor + " aparece pouco à frente (" + dif.toFixed(1) +
+            " dB), diferença pequena demais para justificar a troca. " +
+            "Fique no canal " + meuCanal + ".";
+    }
+  }
+  s += '<div class="leg">' + esc(msg) + (vazios.length ? " Canais sem vizinho algum aparecem como livres." : "") + '</div>';
+  return s + '</div>';
+}
+
+// --------------------------------------------------- gráfico: vazão
+function graficoVazao(tp){
+  var itens = (tp.por_servidor || []).slice();
+  if (tp.somado_4_fluxos) itens.push({servidor:"4 fluxos juntos", local:"somado",
+                                      mbps: tp.somado_4_fluxos, somado:true});
+  // upload na mesma escala do download: a assimetria fica visivel sozinha
+  if (tp.upload_mbps) itens.push({servidor:"upload", local:"subida · " +
+                                  (tp.upload_servidor || ""),
+                                  mbps: tp.upload_mbps, subida:true});
+  var max = Math.max.apply(null, itens.map(function(i){ return i.mbps; }).concat([1]));
+  var L = 110, R = 52, W = 600, alt = 30, gap = 11;
+  var H = itens.length * (alt + gap) + 20;
+  var s = '<div class="grafico"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" ' +
+          'aria-label="Velocidade por servidor">';
+  s += '<g font-family="ui-monospace,Menlo,monospace" font-size="11">';
+  itens.forEach(function(it, i){
+    var y = 8 + i * (alt + gap);
+    var w = Math.max(2, it.mbps / max * (W - L - R));
+    var fraco = max > 5 && it.mbps < max * 0.35 && !it.subida;
+    var c = it.subida ? "var(--warn)"
+          : (it.somado ? "var(--accent)" : (fraco ? "var(--bad)" : "var(--ok)"));
+    s += '<text x="' + (L - 8) + '" y="' + (y + alt / 2 + 4) + '" text-anchor="end" ' +
+         'fill="var(--fg)">' + esc(it.servidor) + '</text>';
+    s += '<text x="' + (L - 8) + '" y="' + (y + alt / 2 + 15) + '" text-anchor="end" ' +
+         'fill="var(--dim)" font-size="8.5">' + esc(it.local) + '</text>';
+    s += '<rect x="' + L + '" y="' + y + '" width="' + w.toFixed(1) + '" height="' +
+         alt + '" fill="' + c + '" rx="2"/>';
+    s += '<text x="' + (L + w + 7).toFixed(1) + '" y="' + (y + alt / 2 + 4) +
+         '" fill="var(--fg)">' + it.mbps + '</text>';
+  });
+  s += '</g></svg>';
+  var cap = tp.capacidade_estimada;
+  var leg = 'Melhor leitura de descida: ' + esc(cap) + ' Mbps. ' +
+            'Trate isso como o piso da sua capacidade, não o teto.';
+  if (tp.upload_mbps) leg += ' A subida é medida contra um servidor só, ' +
+                             'então vale menos que a descida como prova.';
+  s += '<div class="leg">' + leg + '</div></div>';
+  return s;
+}
+
+// --------------------------------------------------- laudo em texto
+// Se o app ja estiver medindo (ou tiver acabado) quando a pagina abre,
+// retoma a exibicao em vez de mostrar a tela inicial vazia.
+(function retomar(){
+  fetch("/api/estado").then(function(r){ return r.json(); }).then(function(s){
+    if (!s || s.ocioso) return;
+    if (s.pronto && s.dados && s.dados.veredito){
+      ultimo = s.dados;
+      render(s.dados);
+      document.getElementById("inicial").style.display = "none";
+      document.getElementById("btnCopiar").style.display = "inline-block";
+      document.getElementById("btn").textContent = "Medir de novo";
+      if (s.completo) {
+        modo = "completo";
+        document.querySelectorAll("#modo button").forEach(function(x){
+          x.classList.toggle("sel", x.dataset.m === "completo");
+        });
+      }
+    } else if (!s.pronto){
+      var b = document.getElementById("btn");
+      b.disabled = true; b.textContent = "Medindo…";
+      document.getElementById("inicial").style.display = "none";
+      document.getElementById("progresso").style.display = "block";
+      poll = setInterval(checar, 700);
+      checar();
+    }
+  }).catch(function(){ /* app fechado: deixa a tela inicial */ });
+})();
+
+function montarTexto(d){
+  var v = d.veredito || {}, link = d.link || {}, rede = d.rede || {},
+      lat = (d.latencia || {}).roteador || {}, tp = d.vazao || {};
+  var L = [];
+  L.push("DIAGNOSTICO WI-FI  ·  " + (d.quando || ""));
+  L.push("=".repeat(58));
+  L.push("Resumo: " + (v.resumo || "-"));
+  L.push("");
+  L.push("LINK");
+  L.push("  canal " + link.canal + " em " + link.banda + ", " + link.phy +
+         ", " + link.largura + " MHz");
+  L.push("  sinal " + link.sinal_medio + " dBm (" + link.sinal_min + " a " +
+         link.sinal_max + ")" +
+         (link.snr_medio === null || link.snr_medio === undefined
+          ? "" : ", SNR " + link.snr_medio + " dB") +
+         (link.sinal_aproximado ? "  [valor aproximado: convertido de %]" : ""));
+  L.push("  taxa do link ate " + link.taxa_max + " Mbps");
+  L.push("");
+  L.push("REDE");
+  L.push("  interface " + rede.interface + ", ip " + rede.ip +
+         ", gateway " + rede.gateway);
+  L.push("  dns: " + (rede.dns || []).join(", "));
+  if ((d.roteador || {}).modelo) L.push("  roteador: " + d.roteador.modelo);
+  L.push("");
+  L.push("LATENCIA AO ROTEADOR");
+  L.push("  media " + lat.media + " ms, pico " + lat.pico + " ms, jitter " +
+         lat.jitter + " ms, perda " + lat.perda + "%");
+  if (d.bufferbloat && d.bufferbloat.aumento_ms !== null &&
+      d.bufferbloat.aumento_ms !== undefined)
+    L.push("  sob carga: +" + d.bufferbloat.aumento_ms + " ms (" +
+           d.bufferbloat.nota + ")");
+  L.push("");
+  L.push("VELOCIDADE");
+  (tp.por_servidor || []).forEach(function(s){
+    L.push("  " + s.servidor + ": " + s.mbps + " Mbps");
+  });
+  if (tp.somado_4_fluxos) L.push("  4 fluxos juntos: " + tp.somado_4_fluxos + " Mbps");
+  if (tp.upload_mbps) L.push("  upload (" + (tp.upload_servidor || "-") + "): " +
+                             tp.upload_mbps + " Mbps");
+  var c = d.comparacao || {};
+  if (c.tem){
+    L.push("");
+    L.push("COMPARADO COM " + (c.quando_antes || "-") + "  (" + c.veredito + ")");
+    if ((c.mudancas || []).length) L.push("  mudou: " + c.mudancas.join(" · "));
+    (c.linhas || []).forEach(function(l){
+      L.push("  " + l.rotulo + ": " + l.antes + l.unidade + " -> " +
+             l.agora + l.unidade + "  [" + l.estado + "]");
+    });
+  }
+  L.push("");
+  L.push("ACHADOS");
+  var nm = {alta:"ALTO IMPACTO", media:"ATENCAO", baixa:"MENOR", ok:"OK"};
+  (v.achados || []).forEach(function(a){
+    L.push("");
+    L.push("[" + (nm[a.severidade] || "?") + "] " + a.titulo);
+    L.push("  " + a.texto);
+    if (a.acao) L.push("  -> " + a.acao);
+  });
+  return L.join("\n");
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,173 @@
+DIAGNOSTICO WI-FI - versao para Windows 10 e 11
+================================================
+
+O que e
+-------
+Mede a rede Wi-Fi a que este computador estiver conectado agora, aponta o
+que esta deixando lento e diz o que fazer. Funciona em qualquer rede: na
+sua casa, no escritorio, no cafe, na casa de outra pessoa.
+
+Nao instala nada no sistema. Nao pede senha - nem a do Wi-Fi, nem a do
+roteador. Nenhum dado seu sai da maquina: os testes de velocidade baixam
+arquivos publicos e, na medicao de subida, enviam bytes zerados que o
+servidor descarta.
+Um aviso de honestidade
+-----------------------
+Esta versao para Windows nunca rodou num Windows de verdade. Ela foi
+escrita e revisada num Mac: os leitores de cada comando foram testados
+contra saida real de netsh, ping, arp e tracert, em ingles e em
+portugues, e uma execucao completa foi simulada do inicio ao fim. Mas
+simulacao nao e teste de campo.
+
+O que pode falhar e a leitura de um rotulo que eu nao previ na sua
+versao do Windows. O sintoma seria um numero vazio ou absurdo, nao um
+travamento. Se isso acontecer, veja "Se algum numero sair errado ou
+vazio", mais abaixo: o --autoteste existe exatamente para isso.
+
+
+Antes de abrir: o Python
+------------------------
+Este app e um programa Python, e o Windows nao vem com Python de fabrica.
+Instale uma vez e pronto:
+
+  1. Abra https://www.python.org/downloads/
+  2. Baixe a versao mais recente para Windows
+  3. IMPORTANTE: na primeira tela do instalador, marque a caixa
+     "Add python.exe to PATH" antes de clicar em Install
+  4. Termine a instalacao
+
+Nao e preciso mais nada: o app usa so a biblioteca padrao, sem pacote
+extra para baixar.
+
+
+Como abrir
+----------
+Clique duas vezes em:
+
+  Diagnostico Wi-Fi.bat                      (mostra uma janela preta)
+  Diagnostico Wi-Fi (sem janela preta).vbs   (nao mostra)
+
+A interface abre no seu navegador. Escolha o modo e clique em
+"Iniciar diagnostico".
+
+Para encerrar: botao "Encerrar app" na propria pagina. Se usou o .bat,
+fechar a janela preta tambem encerra.
+
+Se o Windows mostrar "O Windows protegeu o seu computador", e o
+SmartScreen avisando que o arquivo veio da internet, nao que ele seja
+perigoso. Clique em "Mais informacoes" e depois em "Executar assim
+mesmo". Se preferir conferir antes: o app e um unico arquivo de texto,
+wifidoc.py, que voce pode abrir no Bloco de Notas e ler.
+
+
+Os modos
+--------
+  Rapido    ~1 min   sinal, canais, latencia, DNS, download, upload, IPv6
+  Completo  ~4 min   tudo acima, mais latencia sob carga, MTU e varredura
+                     de dispositivos
+  Mapear a casa      mede so o radio, 10 a 15 s por comodo, e diz onde a
+                     cobertura esta fraca
+
+No terminal (Prompt de Comando, na pasta do app):
+
+  py -3 wifidoc.py --cli          laudo no terminal
+  py -3 wifidoc.py --cli --full   versao completa
+  py -3 wifidoc.py --mapa         mapeia a casa comodo a comodo
+  py -3 wifidoc.py --monitor 180 --minutes 300    monitor de 5 horas
+
+
+Duas diferencas em relacao ao Mac, ditas na cara
+------------------------------------------------
+1. NAO HA SNR. O Windows informa a qualidade do sinal, mas nao o piso de
+   ruido, entao a relacao sinal/ruido nao existe aqui. Onde o laudo
+   usaria SNR para decidir se o radio esta sofrendo, ele decide pela
+   forca do sinal. O campo aparece como "-" em vez de um numero
+   inventado.
+
+2. O SINAL E APROXIMADO. O Windows reporta porcentagem, nao dBm. O app
+   converte pela regra usual (dBm = porcentagem / 2 - 100) e marca o
+   valor como aproximado. Adaptadores Wi-Fi mais novos ja reportam dBm
+   direto; nesses, o numero e exato e a marca nao aparece. A comparacao
+   entre comodos continua valendo nos dois casos, porque o erro e o
+   mesmo em todos os pontos.
+
+Alem disso, o ping do Windows so aceita um pacote por segundo e so conta
+milissegundo inteiro, entao as medidas de latencia usam menos pacotes e
+sao um pouco mais grossas que no Mac.
+
+O teste de DNS aqui usa o nslookup, porque o Windows nao tem o dig. A
+resposta do nslookup vem traduzida para o idioma do sistema, entao o app
+nao procura rotulo nenhum: ele aceita a resposta se o dominio perguntado
+aparecer nela e ela nao comecar com os tres asteriscos que o nslookup
+usa para erro em qualquer lingua.
+
+
+Corrigir pelo app
+-----------------
+Cada achado traz embaixo o que fazer, e quando da, um botao que faz. Sao
+quatro tipos, e a diferenca e quem executa:
+
+  Botao azul      o app faz agora
+  Botao claro     o app abre algo (painel do roteador, ajustes de rede)
+  Comando         precisa de administrador: o app monta a linha, voce cola
+  Passo a passo   e dentro do roteador ou e fisico: voce faz
+
+O APP NUNCA ENTRA NO ROTEADOR. Trocar o canal exige a senha do painel, e
+este app nao pede, nao recebe e nao guarda senha nenhuma. Para isso ele
+abre a pagina certa, diz o valor exato e depois mede de novo para
+confirmar.
+
+No Windows, mais coisas caem na categoria "comando" do que no Mac: trocar
+o DNS, mexer no MTU e desligar e religar o adaptador exigem prompt de
+administrador, e o app nao vai pedir a sua senha para isso. Ele monta a
+linha certa e voce cola num Prompt de Comando aberto como administrador.
+
+Funcionam com um clique, sem administrador:
+
+  Limpar o cache de DNS          (ipconfig /flushdns)
+  Conectar a outra rede conhecida (a chave vem do Windows, nao do app)
+  Abrir o painel do roteador
+  Abrir os ajustes de rede do Windows
+
+Desfazer devolve o que estava antes, nao o padrao de fabrica: o app anota
+o valor antigo em estado-correcoes.json antes de mexer.
+
+Sobre a troca de DNS: o app so oferece a troca quando a diferenca entre
+os resolvedores for maior que a variacao da propria rede. Ele mede cinco
+passagens intercaladas e compara as faixas, nao so as medias. Se as
+faixas se cruzarem, o achado que aparece e "Medicao de DNS sem
+conclusao", e a recomendacao e nao trocar nada: o que esta atrapalhando
+e a instabilidade do trecho ate o roteador, por onde toda consulta de
+DNS passa.
+
+
+Se algum numero sair errado ou vazio
+------------------------------------
+A leitura depende de comandos do Windows cuja saida vem traduzida para o
+idioma do sistema e muda entre versoes. O app foi escrito para aguentar
+isso, mas se algo sair estranho, rode no Prompt de Comando:
+
+  py -3 wifidoc.py --autoteste > saida.txt
+
+e mande o arquivo saida.txt. Ele contem a saida crua dos comandos e o que
+o app entendeu de cada um - da para consertar o leitor sem adivinhacao.
+O arquivo nao contem senha nenhuma; contem o nome da sua rede Wi-Fi e os
+enderecos da sua rede local.
+
+
+Onde ficam os arquivos
+----------------------
+Laudos, historico e CSVs ficam na propria pasta do app. Se ela for
+somente leitura, vao para Documentos\Diagnostico Wi-Fi.
+
+  ultimo-laudo.json    numeros crus da ultima execucao de terminal
+  historico\           uma linha por medicao, usada para o antes/depois
+  mapa-da-casa.csv     os pontos do ultimo mapeamento
+  monitor.csv          serie temporal, se voce rodar o monitor
+
+  estado-correcoes.json  o valor anterior de cada ajuste, para o desfazer
+
+O historico e o estado das correcoes ficam em
+%LOCALAPPDATA%\Diagnostico Wi-Fi, nao na pasta do app. No Mac o motivo e
+uma protecao do sistema que impede listar Documentos; no Windows e so para
+os dois sistemas se comportarem igual.

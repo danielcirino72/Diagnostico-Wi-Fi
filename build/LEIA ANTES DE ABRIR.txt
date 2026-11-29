@@ -1,0 +1,46 @@
+DIAGNÓSTICO WI-FI
+=================
+
+COMO INSTALAR
+Arraste o "Diagnóstico Wi-Fi" para a pasta Applications ao lado.
+
+
+NA PRIMEIRA ABERTURA, O MAC VAI BLOQUEAR
+Isso é esperado. O app não é assinado com certificado pago da Apple,
+então o macOS desconfia por padrão de qualquer programa de fora da
+App Store. Não é vírus e não é defeito.
+
+Para liberar, escolha UM dos caminhos:
+
+  Caminho 1 (pela interface)
+  1. Tente abrir o app normalmente. Vai aparecer o aviso.
+  2. Abra Ajustes do Sistema > Privacidade e Segurança.
+  3. Role até embaixo. Vai ter uma linha sobre o Diagnóstico Wi-Fi
+     com um botão "Abrir Mesmo Assim". Clique nele.
+  4. Confirme. Só precisa fazer isso uma vez.
+
+  Caminho 2 (pelo Terminal, mais direto)
+  Abra o Terminal e cole esta linha:
+
+      xattr -dr com.apple.quarantine "/Applications/Diagnóstico Wi-Fi.app"
+
+  Depois abra o app normalmente.
+
+
+O QUE O APP PRECISA
+Python 3, que vem junto com as Ferramentas de Linha de Comando da Apple.
+A maioria dos Macs já tem. Se não tiver, o app avisa e diz o comando
+para instalar.
+
+
+COMO USAR
+Abra o app. Ele abre uma aba no seu navegador. Clique em
+"Iniciar diagnóstico". Para encerrar, use o botão "Encerrar app" na
+própria página, ou Cmd+Q com o app em foco.
+
+
+PRIVACIDADE
+Tudo roda dentro do seu Mac, numa página local (127.0.0.1) que só você
+enxerga. A única coisa que sai para a internet são os downloads dos
+testes de velocidade, de servidores públicos de teste. Nenhuma medição,
+nenhum nome de rede e nenhum dado seu é enviado para lugar nenhum.
