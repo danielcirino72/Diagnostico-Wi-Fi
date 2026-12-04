@@ -94,3 +94,8 @@ python3 wifidoc.py --monitor 180 --minutes 300
 As medições (`historico/`, `ultimo-laudo.json`, `mapa-da-casa.csv`) ficam fora
 do repositório de propósito: carregam IP local, rota do provedor e nome de
 cômodo de quem rodou o app.
+
+## Licença
+
+[MIT](LICENSE) — pode usar, copiar, modificar e distribuir, inclusive
+comercialmente, mantendo o aviso de copyright. Sem garantia.
